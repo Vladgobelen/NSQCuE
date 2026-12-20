@@ -1,10 +1,24 @@
-const OVERLAY_URL = 'https://100.126.188.12';
+const { SERVER_ORIGINS } = require('../server-address');
+
+const ALLOWED_ORIGINS = new Set(SERVER_ORIGINS);
+const OVERLAY_URL = SERVER_ORIGINS[0];
 
 function isExternalUrl(url) {
+  if (!url) return false;
+  if (
+    url.startsWith('about:') ||
+    url.startsWith('file://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:') ||
+    url.startsWith('chrome-error:')
+  ) {
+    return false;
+  }
+
   try {
-    if (url.startsWith('file://')) return false;
     const urlObj = new URL(url);
-    return urlObj.origin !== OVERLAY_URL;
+    if (ALLOWED_ORIGINS.has(urlObj.origin)) return false;
+    return urlObj.protocol === 'http:' || urlObj.protocol === 'https:';
   } catch {
     return false;
   }

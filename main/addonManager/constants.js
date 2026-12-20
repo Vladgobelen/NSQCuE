@@ -1,9 +1,18 @@
-const CONFIG_URLS = [
-  'https://gitlab.com/Vladgobelen/NSQCu/-/raw/main/addons.json',
-  'http://100.126.188.12:38593/addons/addons.json',
-  'https://raw.githubusercontent.com/Vladgobelen/NSQCu/refs/heads/main/addons.json',
-  'https://gitlab.com/Vladgobelen/nsqcmap/-/raw/main/addons.json',
-];
+const { getApiBase } = require('../server-address');
+
+// Свой сервер первым — адрес выбирается probe'ом LAN→WAN.
+// Дальше зеркала на случай, если сервер лежит.
+function getConfigUrls() {
+  const urls = [];
+  const base = getApiBase();
+  if (base) urls.push(`${base}/addons/addons.json`);
+  urls.push(
+    'https://gitlab.com/Vladgobelen/NSQCu/-/raw/main/addons.json',
+    'https://raw.githubusercontent.com/Vladgobelen/NSQCu/refs/heads/main/addons.json',
+    'https://gitlab.com/Vladgobelen/nsqcmap/-/raw/main/addons.json'
+  );
+  return urls;
+}
 
 // ─────────────────────────────────────────────────────────────
 //  Реестр автообновляемых аддонов (версия берётся с Git)
@@ -14,28 +23,27 @@ const AUTO_UPDATE_ADDONS = {
     localVersionPath: 'Interface/AddOns/NSQC4/VERSION.lua',
     parser: 'lua-major-minor',
     compare: 'equal',
-    checkInterval: 30 * 1000, // 30 сек
+    checkInterval: 30 * 1000,
   },
   RAY: {
     versionUrl: 'https://raw.githubusercontent.com/Highest-V/RAY/main/RAY_Version.lua',
     localVersionPath: 'Interface/AddOns/RAY/RAY_Version.lua',
     parser: 'ray-string',
     compare: 'equal',
-    checkInterval: 30 * 1000, // 30 сек
+    checkInterval: 30 * 1000,
   },
 };
 
-const BACKGROUND_CHECK_INTERVAL = 30 * 1000;   // базовый тик чекера
-const ALL_ADDONS_CHECK_EVERY_N_TICKS = 20;     // 20 * 30сек = 10 мин — все аддоны
+const BACKGROUND_CHECK_INTERVAL = 30 * 1000;
+const ALL_ADDONS_CHECK_EVERY_N_TICKS = 20;
 const POST_INSTALL_DELAY = 3000;
 const NET_TIMEOUT_CONFIG = 10000;
 const NET_TIMEOUT_ADDON = 30000;
 const NET_TIMEOUT_VERSION = 15000;
-
-const DOWNLOAD_RETRY_DELAY = 10000;   // 10 секунд между попытками скачивания
+const DOWNLOAD_RETRY_DELAY = 10000;
 
 module.exports = {
-  CONFIG_URLS,
+  getConfigUrls,
   AUTO_UPDATE_ADDONS,
   BACKGROUND_CHECK_INTERVAL,
   ALL_ADDONS_CHECK_EVERY_N_TICKS,

@@ -14,34 +14,32 @@ async function loadAddons() {
   state.state.loadingAddonsPromise = (async () => {
     try {
       const config = await fetchConfigWithFallback();
-      const gamePath = state.getGamePath();
+
+      // Путь к игре может быть не задан (снесён settings.json, первый запуск).
+      // state.getGamePath() в этом случае БРОСАЕТ — список аддонов не грузился
+      // вообще. Берём значение напрямую: checkInstalled(null) вернёт false,
+      // список покажется, просто всё будет "не установлено".
+      const gamePath = state.state.gamePath || null;
+      if (!gamePath) {
+        logger.warn('[LOAD_ADDONS] gamePath не задан — все аддоны будут отмечены как не установленные');
+      }
+
       const configNames = Object.keys(config.addons);
 
       // Пересобираем объект аддонов целиком в порядке ключей из addons.json.
-      // Это гарантирует, что порядок в state.addons совпадает с порядком
-      // в конфиге при ЛЮБОМ количестве вызовов loadAddons (а не только первом).
       const rebuilt = {};
-
       for (const name of configNames) {
         const cfg = config.addons[name];
         const built = buildAddonFromConfig(name, cfg);
-
-        built.installed = checkInstalled(
-          name,
-          cfg.target_path || '',
-          gamePath,
-          built
-        );
+        built.installed = checkInstalled(name, cfg.target_path || '', gamePath, built);
         built.needs_update = computeNeedsUpdate(name, cfg);
 
-        // Сохраняем рантайм-флаги уже существующего аддона,
-        // чтобы не сбросить идущую установку/обновление.
+        // Сохраняем рантайм-флаги уже существующего аддона.
         const existing = state.state.addons[name];
         if (existing) {
           built.being_processed = !!existing.being_processed;
           built.updating = !!existing.updating;
         }
-
         rebuilt[name] = built;
       }
 

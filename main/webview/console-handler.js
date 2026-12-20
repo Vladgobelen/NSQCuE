@@ -4,10 +4,20 @@ const { sendToOverlay } = require('./overlay');
 
 // Единая точка обработки console-message из webview.
 // Звук идёт по каналу ELECTRON_SOUND:<type> — не зависит от nodeIntegration.
-function handleConsoleMessage(message) {
+// level: 0 = debug, 1 = info, 2 = warning, 3 = error.
+function handleConsoleMessage(message, level = 1, sourceId = '') {
   if (!message) return;
 
-  // 0. Служебные логи инъекции и отчёты о проигрывании — в терминал
+  // 0. Ошибки/предупреждения самого веб-клиента (Failed to fetch, CSP, CORS).
+  //    Раньше они терялись: ниже обрабатывались только наши префиксы.
+  if (level >= 2) {
+    const where = sourceId ? ` (${sourceId})` : '';
+    console.error(`[WEBVIEW-CONSOLE] ${message}${where}`);
+    logger.error(`[WEBVIEW-CONSOLE] ${message}${where}`);
+    // Не выходим: сообщение может быть ещё и нашим каналом.
+  }
+
+  // 1. Служебные логи инъекции и отчёты о проигрывании — в терминал
   if (
     message.startsWith('[INJECT]') ||
     message.startsWith('[INJECT-FAIL]') ||
@@ -18,7 +28,7 @@ function handleConsoleMessage(message) {
     return;
   }
 
-  // 1. Состояние микрофона из веб-клиента → renderer
+  // 2. Состояние микрофона из веб-клиента → renderer
   if (message.startsWith('ELECTRON_MIC_STATE:')) {
     try {
       const state = JSON.parse(message.substring('ELECTRON_MIC_STATE:'.length));
@@ -34,7 +44,7 @@ function handleConsoleMessage(message) {
     return;
   }
 
-  // 2. Счётчик непрочитанных из веб-клиента → трей
+  // 3. Счётчик непрочитанных из веб-клиента → трей
   if (message.startsWith('ELECTRON_TRAY_BADGE:')) {
     const count = parseInt(message.substring('ELECTRON_TRAY_BADGE:'.length), 10) || 0;
     const { updateTrayBadge } = require('../tray');
@@ -42,7 +52,7 @@ function handleConsoleMessage(message) {
     return;
   }
 
-  // 3. Звук — основной канал
+  // 4. Звук — основной канал
   if (message.startsWith('ELECTRON_SOUND:')) {
     const soundType = message.substring('ELECTRON_SOUND:'.length).trim();
     console.log(`[CONSOLE][SOUND] ELECTRON_SOUND: "${soundType}"`);
@@ -60,7 +70,7 @@ function handleConsoleMessage(message) {
     return;
   }
 
-  // 4. Резервный канал (если веб-клиент логирует старым способом)
+  // 5. Резервный канал (если веб-клиент логирует старым способом)
   let soundType = null;
   if (message.includes('[electronAPI] playSound called:')) {
     const m = message.match(/playSound called:\s*([^)]+)/);
@@ -72,6 +82,7 @@ function handleConsoleMessage(message) {
     const m = message.match(/playSound called with:\s*(\w+-\w+|\w+)/);
     if (m) soundType = m[1].trim();
   }
+
   if (soundType) {
     console.log(`[CONSOLE][SOUND] резервный канал: "${soundType}"`);
     const p = findSoundFile(soundType);
@@ -83,7 +94,7 @@ function handleConsoleMessage(message) {
     }
   }
 
-  // 5. Уведомления
+  // 6. Уведомления
   if (message.startsWith('ELECTRON_NOTIFICATION:')) {
     try {
       const data = JSON.parse(message.substring('ELECTRON_NOTIFICATION:'.length));
@@ -97,7 +108,7 @@ function handleConsoleMessage(message) {
     }
   }
 
-  // 6. Чат в оверлей
+  // 7. Чат в оверлей
   if (message.includes('[CHAT] Sending to overlay:')) {
     const m = message.match(/Sending to overlay:\s*(.+)$/);
     if (m) {

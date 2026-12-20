@@ -2,13 +2,14 @@ const axios = require('axios');
 const logger = require('./logger');
 const state = require('./state');
 const { emitEvent } = require('./events');
-const { CONFIG_URLS, NET_TIMEOUT_CONFIG } = require('./constants');
+const { getConfigUrls, NET_TIMEOUT_CONFIG } = require('./constants');
 
 async function fetchConfigWithFallback() {
-  const total = CONFIG_URLS.length;
+  const urls = getConfigUrls();
+  const total = urls.length;
 
   for (let i = 0; i < total; i++) {
-    const url = CONFIG_URLS[i];
+    const url = urls[i];
 
     emitEvent('config-source-status', {
       index: i + 1,
@@ -44,19 +45,12 @@ async function fetchConfigWithFallback() {
 
       logger.info(
         `[CONFIG] Response from ${url} ` +
-          `(status=${status}, content-type=${contentType}, len=${len})`
+        `(status=${status}, content-type=${contentType}, len=${len})`
       );
 
       if (status < 200 || status >= 300) {
-        logger.warn(
-          `[CONFIG] HTTP ${status} from ${url} (preview="${preview}...")`
-        );
-        emitEvent('config-source-status', {
-          index: i + 1,
-          total,
-          url,
-          state: 'failed',
-        });
+        logger.warn(`[CONFIG] HTTP ${status} from ${url} (preview="${preview}...")`);
+        emitEvent('config-source-status', { index: i + 1, total, url, state: 'failed' });
         continue;
       }
 
@@ -65,55 +59,32 @@ async function fetchConfigWithFallback() {
         config = JSON.parse(rawStr);
       } catch (parseErr) {
         logger.warn(
-          `[CONFIG] JSON parse error from ${url}: ${parseErr.message} ` +
-            `(preview="${preview}...")`
+          `[CONFIG] JSON parse error from ${url}: ${parseErr.message} (preview="${preview}...")`
         );
-        emitEvent('config-source-status', {
-          index: i + 1,
-          total,
-          url,
-          state: 'failed',
-        });
+        emitEvent('config-source-status', { index: i + 1, total, url, state: 'failed' });
         continue;
       }
 
       if (!config || typeof config !== 'object' || !config.addons) {
         logger.warn(
           `[CONFIG] No 'addons' in response from ${url} ` +
-            `(type=${typeof config}, preview="${preview}...")`
+          `(type=${typeof config}, preview="${preview}...")`
         );
-        emitEvent('config-source-status', {
-          index: i + 1,
-          total,
-          url,
-          state: 'failed',
-        });
+        emitEvent('config-source-status', { index: i + 1, total, url, state: 'failed' });
         continue;
       }
 
       const addonCount = Object.keys(config.addons).length;
       logger.info(`[CONFIG] Loaded from: ${url} (addons: ${addonCount})`);
-
-      emitEvent('config-source-status', {
-        index: i + 1,
-        total,
-        url,
-        state: 'loaded',
-      });
+      emitEvent('config-source-status', { index: i + 1, total, url, state: 'loaded' });
 
       state.state._lastConfig = config;
       return config;
     } catch (error) {
       logger.warn(
-        `[CONFIG] Failed ${url}: ${error.message || error} ` +
-          `(code=${error.code || 'n/a'})`
+        `[CONFIG] Failed ${url}: ${error.message || error} (code=${error.code || 'n/a'})`
       );
-      emitEvent('config-source-status', {
-        index: i + 1,
-        total,
-        url,
-        state: 'failed',
-      });
+      emitEvent('config-source-status', { index: i + 1, total, url, state: 'failed' });
     }
   }
 
