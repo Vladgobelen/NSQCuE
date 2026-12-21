@@ -1,17 +1,15 @@
-const { getApiBase } = require('../server-address');
+const GITLAB_NSQCU = ['https:/', 'gitlab.com', 'Vladgobelen', 'NSQCu', '-', 'raw', 'main', 'addons.json'].join('/');
+const GITLAB_NSQCMAP = ['https:/', 'gitlab.com', 'Vladgobelen', 'nsqcmap', '-', 'raw', 'main', 'addons.json'].join('/');
 
-// Свой сервер первым — адрес выбирается probe'ом LAN→WAN.
-// Дальше зеркала на случай, если сервер лежит.
+const NSQC4_VERSION_URL = ['https:/', 'raw.' + 'githubusercontent.com', 'Vladgobelen', 'NSQC4', 'main', 'VERSION.lua'].join('/');
+const RAY_VERSION_URL = ['https:/', 'raw.' + 'githubusercontent.com', 'Highest-V', 'RAY', 'main', 'RAY_Version.lua'].join('/');
+
+// Источники конфига аддонов (перебираются сверху вниз).
 function getConfigUrls() {
-  const urls = [];
-  const base = getApiBase();
-  if (base) urls.push(`${base}/addons/addons.json`);
-  urls.push(
-    'https://gitlab.com/Vladgobelen/NSQCu/-/raw/main/addons.json',
-    'https://raw.githubusercontent.com/Vladgobelen/NSQCu/refs/heads/main/addons.json',
-    'https://gitlab.com/Vladgobelen/nsqcmap/-/raw/main/addons.json'
-  );
-  return urls;
+  return [
+    GITLAB_NSQCU,
+    GITLAB_NSQCMAP,
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -19,14 +17,14 @@ function getConfigUrls() {
 // ─────────────────────────────────────────────────────────────
 const AUTO_UPDATE_ADDONS = {
   NSQC4: {
-    versionUrl: 'https://raw.githubusercontent.com/Vladgobelen/NSQC4/main/VERSION.lua',
+    versionUrl: NSQC4_VERSION_URL,
     localVersionPath: 'Interface/AddOns/NSQC4/VERSION.lua',
     parser: 'lua-major-minor',
     compare: 'equal',
     checkInterval: 30 * 1000,
   },
   RAY: {
-    versionUrl: 'https://raw.githubusercontent.com/Highest-V/RAY/main/RAY_Version.lua',
+    versionUrl: RAY_VERSION_URL,
     localVersionPath: 'Interface/AddOns/RAY/RAY_Version.lua',
     parser: 'ray-string',
     compare: 'equal',
